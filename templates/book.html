@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+
+{% block title %}Book Appointment | GlowStudio{% endblock %}
+
+{% block content %}
+
+<section class="py-5">
+    <div class="container">
+        <div class="form-container">
+
+            <h3 class="text-center mb-3 text-pink">Book Appointment</h3>
+
+            <!-- FLASH MESSAGES -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }} text-center">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <!-- FORM -->
+            <form method="POST">
+
+                <!-- SERVICE -->
+                <div class="mb-3">
+                    <label>Select Service</label>
+                    <select name="service" id="serviceSelect" class="form-control" required>
+                        <option value="">-- Choose Service --</option>
+
+                        {% for service in services %}
+                            <option value="{{ service.name }}"
+                                {% if selected_service == service.name %}selected{% endif %}>
+                                {{ service.name }} (₹{{ service.price }})
+                            </option>
+                        {% endfor %}
+
+                    </select>
+                </div>
+
+                <!-- WORKER / STYLIST -->
+                <div class="mb-3">
+                    <label>Select Stylist</label>
+                    <select name="worker_id" id="workerSelect" class="form-control" required>
+                        <option value="">-- Choose Stylist --</option>
+
+                        {% for worker in workers %}
+                            <option value="{{ worker.id }}">
+                                {{ worker.name }} — {{ worker.specialization or 'General' }}
+                            </option>
+                        {% endfor %}
+
+                    </select>
+                </div>
+
+                <!-- DATE -->
+                <div class="mb-3">
+                    <label>Select Date</label>
+                    <input type="date" name="date" id="dateInput" class="form-control" required>
+                </div>
+
+                <!-- TIME (FIXED DROPDOWN) -->
+                <div class="mb-3">
+                    <label>Select Time</label>
+                    <select name="time" id="timeSelect" class="form-control" required>
+                        <option value="">-- Select Time --</option>
+                        <option value="10:00">10:00 AM</option>
+                        <option value="11:00">11:00 AM</option>
+                        <option value="12:00">12:00 PM</option>
+                        <option value="13:00">1:00 PM</option>
+                        <option value="14:00">2:00 PM</option>
+                        <option value="15:00">3:00 PM</option>
+                        <option value="16:00">4:00 PM</option>
+                        <option value="17:00">5:00 PM</option>
+                    </select>
+                    <small id="slotHint" class="text-muted" style="display:none;">
+                        Greyed-out slots are already booked for this stylist.
+                    </small>
+                </div>
+
+                <!-- NOTES -->
+                <div class="mb-3">
+                    <label>Notes (optional)</label>
+                    <textarea name="notes" class="form-control" rows="3"></textarea>
+                </div>
+
+                <!-- SUBMIT -->
+                <div class="d-grid">
+                    <button type="submit" class="btn btn-pink">
+                        Confirm Booking
+                    </button>
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+</section>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const workerSelect = document.getElementById("workerSelect");
+    const dateInput = document.getElementById("dateInput");
+    const timeSelect = document.getElementById("timeSelect");
+    const slotHint = document.getElementById("slotHint");
+
+    // Store original time options
+    const allTimeOptions = [];
+    timeSelect.querySelectorAll("option").forEach(opt => {
+        allTimeOptions.push({ value: opt.value, text: opt.textContent.trim() });
+    });
+
+    function updateBookedSlots() {
+        const workerId = workerSelect.value;
+        const date = dateInput.value;
+
+        // Reset all options to enabled
+        timeSelect.querySelectorAll("option").forEach((opt, idx) => {
+            opt.disabled = false;
+            opt.textContent = allTimeOptions[idx].text;
+        });
+
+        if (!workerId || !date) {
+            slotHint.style.display = "none";
+            return;
+        }
+
+        fetch(`/api/booked_slots?worker_id=${workerId}&date=${date}`)
+            .then(res => res.json())
+            .then(bookedSlots => {
+                if (bookedSlots.length > 0) {
+                    slotHint.style.display = "block";
+                } else {
+                    slotHint.style.display = "none";
+                }
+
+                timeSelect.querySelectorAll("option").forEach((opt, idx) => {
+                    if (bookedSlots.includes(opt.value)) {
+                        opt.disabled = true;
+                        opt.textContent = allTimeOptions[idx].text + " (Booked)";
+
+                        // If this was the selected option, deselect it
+                        if (opt.selected) {
+                            timeSelect.value = "";
+                        }
+                    }
+                });
+            })
+            .catch(err => console.error("Failed to fetch booked slots:", err));
+    }
+
+    workerSelect.addEventListener("change", updateBookedSlots);
+    dateInput.addEventListener("change", updateBookedSlots);
+});
+</script>
+
+{% endblock %}

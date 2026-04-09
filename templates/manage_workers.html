@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Workers | GlowStudio{% endblock %}
+
+{% block content %}
+
+<section class="py-5">
+    <div class="container">
+
+        <h3 class="section-title">Manage Workers</h3>
+
+        <!-- FLASH MESSAGES -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} text-center">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <div class="row g-4">
+
+            <!-- ADD WORKER -->
+            <div class="col-md-4">
+                <div class="form-container">
+
+                    <h5 class="mb-3 text-pink">Add Worker</h5>
+
+                    <form method="POST" action="{{ url_for('add_worker_route') }}">
+
+                        <div class="mb-2">
+                            <input type="text" name="name" class="form-control" placeholder="Worker Name" required>
+                        </div>
+
+                        <div class="mb-2">
+                            <input type="text" name="specialization" class="form-control" placeholder="Specialization (e.g. Hair & Makeup)">
+                        </div>
+
+                        <div class="d-grid">
+                            <button class="btn btn-pink">Add Worker</button>
+                        </div>
+
+                    </form>
+
+                </div>
+            </div>
+
+            <!-- WORKERS TABLE -->
+            <div class="col-md-8">
+                <div class="table-responsive shadow-soft p-3">
+
+                    <table class="table table-bordered text-center align-middle">
+
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Name</th>
+                                <th>Specialization</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% if workers %}
+                                {% for worker in workers %}
+                                <tr>
+                                    <td>{{ worker.id }}</td>
+                                    <td>{{ worker.name }}</td>
+                                    <td>{{ worker.specialization or '-' }}</td>
+
+                                    <!-- AVAILABILITY STATUS -->
+                                    <td>
+                                        {% if worker.available %}
+                                            <span class="badge bg-success">Available</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">Unavailable</span>
+                                        {% endif %}
+                                    </td>
+
+                                    <!-- ACTIONS -->
+                                    <td>
+                                        <div class="d-flex gap-2 justify-content-center">
+                                            <form method="POST" action="{{ url_for('toggle_worker_route', id=worker.id) }}">
+                                                {% if worker.available %}
+                                                    <button class="btn btn-warning btn-sm">Mark Unavailable</button>
+                                                {% else %}
+                                                    <button class="btn btn-success btn-sm">Mark Available</button>
+                                                {% endif %}
+                                            </form>
+
+                                            <form method="POST" action="{{ url_for('delete_worker_route', id=worker.id) }}">
+                                                <button class="btn btn-danger btn-sm">Delete</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            {% else %}
+                                <tr>
+                                    <td colspan="5">No workers added yet.</td>
+                                </tr>
+                            {% endif %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+</section>
+
+{% endblock %}

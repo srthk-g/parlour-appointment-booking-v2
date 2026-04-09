@@ -1,0 +1,663 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard | GlowStudio{% endblock %}
+
+{% block content %}
+
+<section class="py-5">
+    <div class="container">
+
+        <h3 class="section-title">Admin Dashboard</h3>
+
+        <!-- STATS -->
+        <div class="row g-4 mb-4">
+
+            <div class="col-md-4">
+                <div class="stat-card">
+                    <div class="stat-icon">📋</div>
+                    <h5>Total Bookings</h5>
+                    <h2>{{ total_bookings }}</h2>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="stat-card stat-pending">
+                    <div class="stat-icon">⏳</div>
+                    <h5>Pending</h5>
+                    <h2>{{ pending_count }}</h2>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="stat-card stat-completed">
+                    <div class="stat-icon">✅</div>
+                    <h5>Completed</h5>
+                    <h2>{{ completed_count }}</h2>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- CALENDAR + APPOINTMENTS PANEL -->
+        <div class="row g-4 mb-4">
+
+            <!-- CALENDAR -->
+            <div class="col-lg-7">
+                <div class="calendar-card">
+                    <div class="calendar-header">
+                        <button class="cal-nav-btn" id="prevMonth" title="Previous month">‹</button>
+                        <h4 class="cal-title" id="calTitle">April 2026</h4>
+                        <button class="cal-nav-btn" id="nextMonth" title="Next month">›</button>
+                    </div>
+
+                    <div class="calendar-grid">
+                        <div class="cal-day-label">Sun</div>
+                        <div class="cal-day-label">Mon</div>
+                        <div class="cal-day-label">Tue</div>
+                        <div class="cal-day-label">Wed</div>
+                        <div class="cal-day-label">Thu</div>
+                        <div class="cal-day-label">Fri</div>
+                        <div class="cal-day-label">Sat</div>
+                    </div>
+
+                    <div class="calendar-grid" id="calendarCells">
+                        <!-- JS fills this -->
+                    </div>
+
+                    <div class="calendar-legend">
+                        <span class="legend-item"><span class="legend-dot legend-dot-today"></span> Today</span>
+                        <span class="legend-item"><span class="legend-dot legend-dot-booked"></span> Has Appointments</span>
+                        <span class="legend-item"><span class="legend-dot legend-dot-selected"></span> Selected</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- APPOINTMENTS PANEL -->
+            <div class="col-lg-5">
+                <div class="appt-panel">
+                    <div class="appt-panel-header">
+                        <h5 id="apptPanelTitle">Select a date</h5>
+                        <span class="appt-panel-subtitle" id="apptPanelSubtitle">Click on any date to view appointments</span>
+                    </div>
+
+                    <div id="apptPanelContent" class="appt-panel-body">
+                        <div class="appt-empty-state">
+                            <div class="appt-empty-icon">📅</div>
+                            <p>Click a date on the calendar to see scheduled appointments</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- CHART -->
+        <div class="card p-4">
+            <h5 class="mb-3">Daily Bookings Trend</h5>
+            <canvas id="bookingChart"></canvas>
+        </div>
+
+    </div>
+</section>
+
+<!-- CALENDAR STYLES (scoped to dashboard) -->
+<style>
+    /* ========================
+       STAT CARDS ENHANCED
+    ======================== */
+    .stat-card {
+        background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%);
+        color: white;
+        padding: 24px 20px;
+        border-radius: 16px;
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+        transition: transform 0.3s, box-shadow 0.3s;
+    }
+    .stat-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 8px 25px rgba(255, 92, 138, 0.3);
+    }
+    .stat-card .stat-icon {
+        font-size: 2rem;
+        margin-bottom: 8px;
+    }
+    .stat-card h5 {
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        opacity: 0.9;
+        margin-bottom: 6px;
+    }
+    .stat-card h2 {
+        font-size: 2.2rem;
+        font-weight: 700;
+        margin: 0;
+    }
+    .stat-pending {
+        background: linear-gradient(135deg, #f6d365 0%, #fda085 100%);
+    }
+    .stat-completed {
+        background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+    }
+
+    /* ========================
+       CALENDAR CARD
+    ======================== */
+    .calendar-card {
+        background: white;
+        border-radius: 16px;
+        padding: 24px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+    }
+    .calendar-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 20px;
+    }
+    .cal-title {
+        font-weight: 600;
+        font-size: 1.2rem;
+        color: #333;
+        margin: 0;
+    }
+    .cal-nav-btn {
+        width: 36px;
+        height: 36px;
+        border: none;
+        background: #fff0f5;
+        border-radius: 50%;
+        font-size: 1.3rem;
+        color: #ff5c8a;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s;
+        font-weight: 700;
+    }
+    .cal-nav-btn:hover {
+        background: #ff5c8a;
+        color: white;
+        transform: scale(1.1);
+    }
+
+    /* ========================
+       CALENDAR GRID
+    ======================== */
+    .calendar-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 4px;
+    }
+    .cal-day-label {
+        text-align: center;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #999;
+        text-transform: uppercase;
+        padding: 8px 0;
+        letter-spacing: 0.5px;
+    }
+    .cal-cell {
+        aspect-ratio: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        border-radius: 12px;
+        cursor: pointer;
+        transition: all 0.2s;
+        position: relative;
+        font-size: 0.9rem;
+        font-weight: 500;
+        color: #444;
+        min-height: 44px;
+    }
+    .cal-cell:hover {
+        background: #fff0f5;
+        transform: scale(1.08);
+    }
+    .cal-cell.empty {
+        cursor: default;
+        pointer-events: none;
+    }
+    .cal-cell.today {
+        background: #fff0f5;
+        border: 2px solid #ff5c8a;
+        font-weight: 700;
+        color: #ff5c8a;
+    }
+    .cal-cell.has-appts {
+        background: linear-gradient(135deg, #ffe0ec, #ffc8dd);
+        color: #c9184a;
+        font-weight: 600;
+    }
+    .cal-cell.has-appts:hover {
+        background: linear-gradient(135deg, #ffc8dd, #ffb3c6);
+        box-shadow: 0 3px 10px rgba(255, 92, 138, 0.25);
+    }
+    .cal-cell.selected {
+        background: #ff5c8a !important;
+        color: white !important;
+        box-shadow: 0 4px 12px rgba(255, 92, 138, 0.4);
+        transform: scale(1.1);
+    }
+    .cal-cell .appt-count-badge {
+        position: absolute;
+        bottom: 2px;
+        font-size: 0.55rem;
+        background: #ff5c8a;
+        color: white;
+        border-radius: 8px;
+        padding: 1px 5px;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+    .cal-cell.selected .appt-count-badge {
+        background: white;
+        color: #ff5c8a;
+    }
+
+    /* ========================
+       CALENDAR LEGEND
+    ======================== */
+    .calendar-legend {
+        display: flex;
+        gap: 16px;
+        margin-top: 16px;
+        padding-top: 12px;
+        border-top: 1px solid #f0f0f0;
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+    .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 0.75rem;
+        color: #888;
+    }
+    .legend-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+    }
+    .legend-dot-today {
+        border: 2px solid #ff5c8a;
+        background: #fff0f5;
+    }
+    .legend-dot-booked {
+        background: linear-gradient(135deg, #ffe0ec, #ffc8dd);
+    }
+    .legend-dot-selected {
+        background: #ff5c8a;
+    }
+
+    /* ========================
+       APPOINTMENTS PANEL
+    ======================== */
+    .appt-panel {
+        background: white;
+        border-radius: 16px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-height: 400px;
+    }
+    .appt-panel-header {
+        padding: 20px 24px 12px;
+        border-bottom: 1px solid #f0f0f0;
+    }
+    .appt-panel-header h5 {
+        margin: 0;
+        font-weight: 600;
+        color: #333;
+        font-size: 1.05rem;
+    }
+    .appt-panel-subtitle {
+        font-size: 0.78rem;
+        color: #aaa;
+    }
+    .appt-panel-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 16px;
+    }
+
+    /* Empty state */
+    .appt-empty-state {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        min-height: 260px;
+        color: #ccc;
+    }
+    .appt-empty-icon {
+        font-size: 3rem;
+        margin-bottom: 12px;
+        opacity: 0.5;
+    }
+    .appt-empty-state p {
+        text-align: center;
+        font-size: 0.85rem;
+        max-width: 200px;
+        line-height: 1.5;
+    }
+
+    /* Appointment cards */
+    .appt-card {
+        background: #fdf6f9;
+        border-radius: 12px;
+        padding: 14px 16px;
+        margin-bottom: 10px;
+        border-left: 4px solid #ff5c8a;
+        transition: transform 0.2s, box-shadow 0.2s;
+        animation: slideIn 0.3s ease;
+    }
+    .appt-card:hover {
+        transform: translateX(4px);
+        box-shadow: 0 3px 12px rgba(255, 92, 138, 0.12);
+    }
+    @keyframes slideIn {
+        from { opacity: 0; transform: translateY(8px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .appt-card-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 6px;
+    }
+    .appt-card-time {
+        font-weight: 600;
+        color: #ff5c8a;
+        font-size: 0.85rem;
+    }
+    .appt-card-status {
+        font-size: 0.7rem;
+        padding: 2px 8px;
+        border-radius: 10px;
+        font-weight: 600;
+    }
+    .appt-status-pending {
+        background: #fff3cd;
+        color: #856404;
+    }
+    .appt-status-completed {
+        background: #d4edda;
+        color: #155724;
+    }
+    .appt-card-service {
+        font-weight: 600;
+        font-size: 0.9rem;
+        color: #333;
+    }
+    .appt-card-details {
+        display: flex;
+        gap: 12px;
+        font-size: 0.78rem;
+        color: #888;
+        margin-top: 4px;
+    }
+    .appt-card-detail {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    /* Loading spinner */
+    .appt-loading {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 200px;
+    }
+    .spinner {
+        width: 36px;
+        height: 36px;
+        border: 4px solid #ffe0ec;
+        border-top: 4px solid #ff5c8a;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+
+    /* No appointments for date */
+    .appt-none {
+        text-align: center;
+        padding: 40px 20px;
+        color: #bbb;
+    }
+    .appt-none-icon {
+        font-size: 2.5rem;
+        margin-bottom: 8px;
+        opacity: 0.5;
+    }
+
+    /* ========================
+       RESPONSIVE
+    ======================== */
+    @media (max-width: 991px) {
+        .calendar-card, .appt-panel {
+            min-height: unset;
+        }
+        .cal-cell {
+            font-size: 0.8rem;
+            min-height: 36px;
+        }
+    }
+</style>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    // ========================
+    // CHART
+    // ========================
+    const ctx = document.getElementById('bookingChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: {{ labels | tojson }},
+            datasets: [{
+                label: 'Bookings',
+                data: {{ values | tojson }},
+                tension: 0.4,
+                fill: true,
+                backgroundColor: 'rgba(255, 92, 138, 0.1)',
+                borderColor: '#ff5c8a',
+                borderWidth: 2,
+                pointBackgroundColor: '#ff5c8a',
+                pointRadius: 4,
+                pointHoverRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: { stepSize: 1 }
+                }
+            }
+        }
+    });
+
+    // ========================
+    // CALENDAR
+    // ========================
+    const MONTH_NAMES = ["January","February","March","April","May","June",
+                         "July","August","September","October","November","December"];
+
+    let calYear = {{ current_year }};
+    let calMonth = {{ current_month }};  // 1-indexed
+    let monthlyCounts = {{ monthly_counts | tojson }};
+    let selectedDate = null;
+
+    const calTitle = document.getElementById('calTitle');
+    const calCells = document.getElementById('calendarCells');
+    const prevBtn = document.getElementById('prevMonth');
+    const nextBtn = document.getElementById('nextMonth');
+
+    function pad(n) { return n < 10 ? '0'+n : ''+n; }
+
+    function renderCalendar() {
+        calTitle.textContent = MONTH_NAMES[calMonth - 1] + ' ' + calYear;
+        calCells.innerHTML = '';
+
+        const firstDay = new Date(calYear, calMonth - 1, 1).getDay(); // 0=Sun
+        const daysInMonth = new Date(calYear, calMonth, 0).getDate();
+        const today = new Date();
+        const todayStr = today.getFullYear() + '-' + pad(today.getMonth()+1) + '-' + pad(today.getDate());
+
+        // Empty cells for offset
+        for (let i = 0; i < firstDay; i++) {
+            const cell = document.createElement('div');
+            cell.className = 'cal-cell empty';
+            calCells.appendChild(cell);
+        }
+
+        // Day cells
+        for (let d = 1; d <= daysInMonth; d++) {
+            const dateStr = calYear + '-' + pad(calMonth) + '-' + pad(d);
+            const cell = document.createElement('div');
+            cell.className = 'cal-cell';
+            cell.textContent = d;
+
+            if (dateStr === todayStr) cell.classList.add('today');
+
+            const count = monthlyCounts[dateStr];
+            if (count && count > 0) {
+                cell.classList.add('has-appts');
+                const badge = document.createElement('span');
+                badge.className = 'appt-count-badge';
+                badge.textContent = count + (count === 1 ? ' appt' : ' appts');
+                cell.appendChild(badge);
+            }
+
+            if (dateStr === selectedDate) cell.classList.add('selected');
+
+            cell.addEventListener('click', () => {
+                selectedDate = dateStr;
+                document.querySelectorAll('.cal-cell').forEach(c => c.classList.remove('selected'));
+                cell.classList.add('selected');
+                loadAppointments(dateStr);
+            });
+
+            calCells.appendChild(cell);
+        }
+    }
+
+    prevBtn.addEventListener('click', () => {
+        calMonth--;
+        if (calMonth < 1) { calMonth = 12; calYear--; }
+        fetchMonthlyCounts().then(() => renderCalendar());
+    });
+
+    nextBtn.addEventListener('click', () => {
+        calMonth++;
+        if (calMonth > 12) { calMonth = 1; calYear++; }
+        fetchMonthlyCounts().then(() => renderCalendar());
+    });
+
+    function fetchMonthlyCounts() {
+        return fetch(`/api/monthly_counts?year=${calYear}&month=${calMonth}`)
+            .then(res => res.json())
+            .then(data => { monthlyCounts = data; })
+            .catch(err => { console.error(err); monthlyCounts = {}; });
+    }
+
+    // ========================
+    // APPOINTMENTS PANEL
+    // ========================
+    function formatTime(t) {
+        const [h, m] = t.split(':');
+        const hour = parseInt(h);
+        const ampm = hour >= 12 ? 'PM' : 'AM';
+        const h12 = hour % 12 || 12;
+        return h12 + ':' + m + ' ' + ampm;
+    }
+
+    function formatDateLabel(dateStr) {
+        const d = new Date(dateStr + 'T00:00:00');
+        const opts = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+        return d.toLocaleDateString('en-US', opts);
+    }
+
+    function loadAppointments(dateStr) {
+        const panel = document.getElementById('apptPanelContent');
+        const title = document.getElementById('apptPanelTitle');
+        const subtitle = document.getElementById('apptPanelSubtitle');
+
+        title.textContent = formatDateLabel(dateStr);
+        subtitle.textContent = 'Loading...';
+
+        panel.innerHTML = '<div class="appt-loading"><div class="spinner"></div></div>';
+
+        fetch(`/api/appointments_by_date?date=${dateStr}`)
+            .then(res => res.json())
+            .then(appointments => {
+                if (appointments.length === 0) {
+                    subtitle.textContent = 'No appointments';
+                    panel.innerHTML = `
+                        <div class="appt-none">
+                            <div class="appt-none-icon">🕊️</div>
+                            <p>No appointments scheduled on this day</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                subtitle.textContent = appointments.length + ' appointment' + (appointments.length !== 1 ? 's' : '');
+
+                panel.innerHTML = '';
+                appointments.forEach((appt, i) => {
+                    const card = document.createElement('div');
+                    card.className = 'appt-card';
+                    card.style.animationDelay = (i * 0.05) + 's';
+
+                    const statusClass = appt.status === 'Completed' ? 'appt-status-completed' : 'appt-status-pending';
+
+                    card.innerHTML = `
+                        <div class="appt-card-top">
+                            <span class="appt-card-time">🕐 ${formatTime(appt.time)}</span>
+                            <span class="appt-card-status ${statusClass}">${appt.status}</span>
+                        </div>
+                        <div class="appt-card-service">${appt.service}</div>
+                        <div class="appt-card-details">
+                            <span class="appt-card-detail">👤 ${appt.customer_name}</span>
+                            <span class="appt-card-detail">💇 ${appt.worker_name}</span>
+                        </div>
+                        ${appt.notes ? '<div class="appt-card-details" style="margin-top:2px"><span class="appt-card-detail">📝 ' + appt.notes + '</span></div>' : ''}
+                    `;
+
+                    panel.appendChild(card);
+                });
+            })
+            .catch(err => {
+                console.error(err);
+                subtitle.textContent = 'Error loading';
+                panel.innerHTML = '<div class="appt-none"><p>Failed to load appointments</p></div>';
+            });
+    }
+
+    // Initial render
+    renderCalendar();
+});
+</script>
+
+{% endblock %}
