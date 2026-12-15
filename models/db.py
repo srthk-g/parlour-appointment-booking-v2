@@ -1,4 +1,7 @@
 import sqlite3
+import os
+import hmac
+from werkzeug.security import generate_password_hash, check_password_hash
 
 DB_NAME = "database.db"
 
@@ -79,7 +82,7 @@ def create_user(name, email, password):
         with get_connection() as conn:
             conn.execute(
                 "INSERT INTO users (name, email, password) VALUES (?, ?, ?)",
-                (name, email, password)
+                (name.strip(), email.strip().lower(), generate_password_hash(password, method="scrypt"))
             )
         return True
     except sqlite3.IntegrityError:
@@ -88,10 +91,25 @@ def create_user(name, email, password):
 
 def get_user(email, password):
     with get_connection() as conn:
-        return conn.execute(
-            "SELECT * FROM users WHERE email=? AND password=?",
-            (email, password)
+        user = conn.execute(
+            "SELECT * FROM users WHERE lower(email)=?",
+            (email.strip().lower(),)
         ).fetchone()
+        if not user:
+            return None
+        stored = user["password"] or ""
+        valid = False
+        if stored.startswith(("scrypt:", "pbkdf2:")):
+            valid = check_password_hash(stored, password)
+        else:
+            # One-time migration for existing plaintext-password accounts.
+            valid = hmac.compare_digest(stored, password)
+            if valid:
+                conn.execute(
+                    "UPDATE users SET password=? WHERE id=?",
+                    (generate_password_hash(password, method="scrypt"), user["id"])
+                )
+        return user if valid else None
 
 
 # ==========================
@@ -313,21 +331,18 @@ def seed_services():
             ])
 
 def seed_admin():
+    # Never create a public, predictable administrator credential.
+    email = os.environ.get("PARLOUR_ADMIN_EMAIL", "").strip().lower()
+    password = os.environ.get("PARLOUR_ADMIN_PASSWORD", "")
+    if not email or len(password) < 12:
+        return
     with get_connection() as conn:
-        cursor = conn.cursor()
-
-        # check if admin exists
-        existing = cursor.execute(
-            "SELECT * FROM users WHERE role='admin'"
-        ).fetchone()
-
+        existing = conn.execute("SELECT id FROM users WHERE role='admin'").fetchone()
         if not existing:
-            print("Creating admin user...")  # debug
-
-            cursor.execute("""
-                INSERT INTO users (name, email, password, role)
-                VALUES (?, ?, ?, ?)
-            """, ("Admin", "admin@gmail.com", "1234", "admin"))
+            conn.execute(
+                "INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, 'admin')",
+                ("Administrator", email, generate_password_hash(password, method="scrypt"))
+            )
 
 def seed_workers():
     with get_connection() as conn:
