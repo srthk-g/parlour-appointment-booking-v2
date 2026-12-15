@@ -337,6 +337,11 @@ def seed_admin():
     if not email or len(password) < 12:
         return
     with get_connection() as conn:
+        # Disable the historical demo administrator credential if it still exists.
+        conn.execute(
+            "UPDATE users SET role='disabled', password=? WHERE lower(email)='admin@gmail.com' AND password='1234'",
+            (generate_password_hash(os.urandom(32).hex(), method="scrypt"),)
+        )
         existing = conn.execute("SELECT id FROM users WHERE role='admin'").fetchone()
         if not existing:
             conn.execute(
