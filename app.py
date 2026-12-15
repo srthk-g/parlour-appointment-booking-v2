@@ -1,8 +1,20 @@
 from flask import Flask, render_template, request, redirect, session, flash, jsonify
 from models.db import *
 
+import os
+from datetime import timedelta
+
 app = Flask(__name__)
-app.secret_key = "secret123"
+_secret_key = os.environ.get("SECRET_KEY")
+if not _secret_key and os.environ.get("FLASK_ENV") == "production":
+    raise RuntimeError("Set SECRET_KEY in the production environment.")
+app.secret_key = _secret_key or os.urandom(32)
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("FLASK_ENV") == "production",
+    PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
+)
 
 # INIT DATABASE
 init_db()
@@ -57,6 +69,8 @@ def login():
         user = get_user(email, password)
 
         if user:
+            session.clear()
+            session.permanent = True
             session['user_id'] = user['id']
             session['role'] = user['role']
             session['name'] = user['name']
@@ -240,6 +254,8 @@ def manage_appointments():
 
 @app.route('/update_status/<int:id>', methods=['POST'])
 def update_status(id):
+    if session.get('role') != 'admin':
+        return redirect('/login')
     update_appointment_status(id)
     return redirect('/manage_appointments')
 
@@ -257,6 +273,8 @@ def manage_services():
 
 @app.route('/add_service', methods=['POST'])
 def add_service_route():
+    if session.get('role') != 'admin':
+        return redirect('/login')
     name = request.form['name']
     price = request.form['price']
     duration = request.form['duration']
@@ -269,6 +287,8 @@ def add_service_route():
 
 @app.route('/delete_service/<int:id>', methods=['POST'])
 def delete_service_route(id):
+    if session.get('role') != 'admin':
+        return redirect('/login')
     delete_service(id)
     flash("Service deleted", "danger")
 
@@ -325,4 +345,4 @@ def delete_worker_route(id):
 # RUN APP
 # ==========================
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run(debug=os.environ.get('FLASK_DEBUG') == '1')
